@@ -40,7 +40,7 @@ interface envelope {
 const serviceDir = dirname(fileURLToPath(import.meta.url));
 const projectRoot = join(serviceDir, "..", "..");
 
-export async function ClearingService(payload: string,) {
+export async function ClearingService(payload: string,): Promise<outputmessage> {
   const message = JSON.parse(payload) as InputMessage;
   console.log(message)
 
@@ -54,10 +54,9 @@ export async function ClearingService(payload: string,) {
     throw new Error('no data found');
   }
 
-
   await model.updateOne( 
     {_id: transactionId},
-    {$set: {status: 'CLEARING'}}
+    {$set: {status: 'PROCESSING'}}
   )
   console.log('status updated');
   
@@ -67,7 +66,6 @@ export async function ClearingService(payload: string,) {
     console.log('no company data found');
   };
 
-
  const outputMessage: outputmessage = {
    transactions: envelope?.body.transactions,
     cnpj: envelope?.body.cnpj,
@@ -75,20 +73,16 @@ export async function ClearingService(payload: string,) {
     company: cnpjData
   }
 
-  const processedTransactions = outputMessage.transactions ?? [];
-  const outputDir = join(projectRoot, "output message");
-  const outputFilePath = join(outputDir, `transactions-${transactionId}.json`);
+  
+  
+  await model.updateOne( 
+    {_id: transactionId},
+    {$set: {comapany:cnpjData}}
+  )
 
-  await mkdir(outputDir, { recursive: true });
-  await writeFile(outputFilePath, JSON.stringify(processedTransactions, null, 2), "utf-8");
-
-  //normalizar o que ta no banco de dados 
-  //escrever na minha maquina o qu acontece
-  //mandar para uma fila 
-
-
-  console.log(JSON.stringify(outputMessage, null, 2));
-  console.log(`output written to ${outputFilePath}`);
+  await model.updateOne( 
+  {_id: transactionId},
+  {$set: {status: 'PROCESSED'}})
 
   await model.updateOne( 
     {_id: transactionId},
@@ -96,6 +90,8 @@ export async function ClearingService(payload: string,) {
     .toISOString()
     .replace('Z', '+00:00')}}
   )
+
+  return outputMessage;
 }
   
   

@@ -2,6 +2,7 @@ import { OpenConnectionToMongo } from "../infrastructure/config/MongoDbConnectio
 import { loadRabbitConfigure, loadMongoDbConfigure } from "../infrastructure/config/EnvironmentConfig..js";
 import { rabbitClientApplication } from "../infrastructure/config/ConfigureRabbitClient.js";
 import { ClearingService } from "../Service/ClearingService.js";
+import { buffer } from "node:stream/consumers";
 
 
 export async function handler(){
@@ -40,18 +41,23 @@ export async function handler(){
 
 
     rabbitApplication.channel.consume(rabbitConfigure.inputQueue, async (msg) =>{
-        
         if (!msg) {
             return;
         }
-
         console.log('message received');
 
         const content = msg.content.toString('utf-8');
 
         try {
-            await ClearingService(content);
+           const output = await ClearingService(content);
             rabbitApplication.channel.ack(msg);
+            console.log('send to queue')
+            rabbitApplication.channel.sendToQueue(
+                rabbitConfigure.outputQueue,
+                Buffer.from(JSON.stringify(output)),
+                {persistent:true}
+            )
+
         } catch (error) {
             console.error('failed to process message', error);
             rabbitApplication.channel.nack(msg, false, false);
