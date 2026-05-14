@@ -84,6 +84,15 @@ export async function ClearingService(payload: string,): Promise<outputmessage> 
   {_id: transactionId},
   {$set: {status: 'PROCESSED'}})
 
+    await model.updateOne(
+    { _id: transactionId },
+    {
+      $set: {
+        "body.company": cnpjData
+      }
+    }
+  );
+
   await model.updateOne( 
     {_id: transactionId},
     {$set: {updatedAt:new Date()
